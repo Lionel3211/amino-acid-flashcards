@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>氨基酸记忆卡</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ed;color:#233e39;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:740px;margin:auto;padding:clamp(24px,6vw,68px) 18px}header{border-top:5px solid #25574e}h1{font:700 clamp(32px,6vw,50px)/1.3 serif;margin:20px 0 6px}header p{color:#536b63;margin:0 0 24px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}button,input{font:inherit}button{cursor:pointer;border:1px solid #a5b8aa;background:transparent;color:inherit;border-radius:8px;padding:8px 14px}button[aria-pressed=true],button.primary{background:#24594e;color:white;border-color:#24594e}.card{background:#fffef9;border:1px solid #cdd6cb;border-radius:18px;padding:clamp(20px,5vw,40px);box-shadow:0 8px 24px #2445370b}.stats{display:flex;justify-content:space-between;font-size:14px}.track{height:5px;background:#e1e7db;margin:12px 0 32px;border-radius:5px;overflow:hidden}.track i{display:block;height:100%;background:#669780}h2{font:700 clamp(38px,7vw,64px)/1.25 serif;margin:8px 0 28px}label{display:block;margin-bottom:7px}.row{display:flex;gap:8px}.row input{width:0;flex:1;padding:12px;border:1px solid #9bad9e;border-radius:8px;background:#fff}button:focus-visible,input:focus-visible{outline:3px solid #cf994c;outline-offset:2px}#feedback{min-height:1.6em;margin-bottom:0;font-weight:600}.wrong{color:#9a422c}li{margin:6px 0}small{color:#576c61}
+button{min-height:44px;touch-action:manipulation}
+@media(max-width:480px){nav{display:grid;grid-template-columns:1fr 1fr}main{padding-top:20px}.card{padding:20px 16px}#result button{width:100%;margin-top:8px}}
+</style>
+<main>
+<header><h1>氨基酸记忆卡</h1><p id="round">先练 20 种氨基酸，再重练错题。</p></header>
+<nav aria-label="练习模式"></nav>
+<section class="card">
+<div class="stats"><span id="progress"></span><span id="score"></span></div>
+<div class="track"><i id="bar"></i></div>
+<div id="quiz"><small id="kind"></small><h2 id="prompt"></h2>
+<form><label for="answer" id="instruction"></label><div class="row"><input id="answer" autocomplete="off" spellcheck="false" required><button class="primary" id="submit">确认</button></div></form>
+<p id="feedback" role="status"></p></div>
+<div id="result" hidden><h2 id="resultTitle">本轮完成</h2><p id="summary"></p><ul id="misses"></ul><button id="retry" class="primary">重练错题</button> <button id="again">重新练习 20 题</button></div>
+</section></main>
+<script>
+const cards = [
+ ['甘氨酸','Gly','G'],['丙氨酸','Ala','A'],['缬氨酸','Val','V'],['亮氨酸','Leu','L'],
+ ['异亮氨酸','Ile','I'],['脯氨酸','Pro','P'],['苯丙氨酸','Phe','F'],['酪氨酸','Tyr','Y'],
+ ['色氨酸','Trp','W'],['丝氨酸','Ser','S'],['苏氨酸','Thr','T'],['半胱氨酸','Cys','C'],
+ ['蛋氨酸','Met','M'],['天冬酰胺','Asn','N'],['谷氨酰胺','Gln','Q'],['天冬氨酸','Asp','D'],
+ ['谷氨酸','Glu','E'],['赖氨酸','Lys','K'],['精氨酸','Arg','R'],['组氨酸','His','H']
+];
+const modes = ['中文 → 三字母','三字母 → 中文','单字母 → 中文','混合练习'];
+const names = ['中文名称','三字母缩写','单字母符号'];
+const el = id => document.getElementById(id);
+let mode, deck, index, correct, graded, mistakes;
+function shuffle(items){
+ for(let i=items.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [items[i],items[j]]=[items[j],items[i]];
+ }
+ return items;
+}
+function start(selected,review){
+ mode=selected;
+ const directions=shuffle(cards.map((_,i)=>i%3));
+ deck=review?shuffle([...review]):shuffle([...cards]).map((card,i)=>({card,from:mode===3?directions[i]:mode}));
+ el('round').textContent=review?'错题重练 · 本轮 '+deck.length+' 题':'先练 20 种氨基酸，再重练错题。';
+ index=0; correct=0; mistakes=[];
+ document.querySelectorAll('nav button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===mode)));
+ el('quiz').hidden=false; el('result').hidden=true;
+ showQuestion();
+}
+function updateStats(done){
+ el('progress').textContent='第 '+Math.min(index+1,deck.length)+' / '+deck.length+' 题';
+ el('score').textContent='答对 '+correct+' 题';
+ el('bar').style.width=(100*done/deck.length)+'%';
+}
+function showQuestion(){
+ const {card,from}=deck[index];
+ graded=false;
+ el('kind').textContent=names[from]; el('prompt').textContent=card[from];
+ el('instruction').textContent=from?'请输入中文名称':'请输入三字母缩写（大小写均可）';
+ el('answer').value=''; el('answer').readOnly=false;
+ el('feedback').textContent=''; el('submit').textContent='确认';
+ updateStats(index); el('answer').focus();
+}
+function finish(){
+ el('quiz').hidden=true; el('result').hidden=false;
+ el('resultTitle').textContent=mistakes.length?'本轮完成':'全部过关！';
+ el('summary').textContent='本轮答对 '+correct+' / '+deck.length+' 题。'+(mistakes.length?'重练时只会出现下面的错题。':'所有题目都已答对。');
+ el('retry').hidden=!mistakes.length;
+ el('misses').replaceChildren(...mistakes.map(({card,from})=>{
+  const item=document.createElement('li'); item.textContent=card[from]+' → '+card[from?0:1]; return item;
+ }));
+ el(mistakes.length?'retry':'again').focus();
+}
+document.querySelector('form').onsubmit=event=>{
+ event.preventDefault();
+ if(graded){
+  index++;
+  if(index===deck.length) finish(); else showQuestion();
+  return;
+ }
+ const {card,from}=deck[index];
+ const expected=card[from?0:1];
+ const value=el('answer').value.normalize('NFKC').trim().toLowerCase();
+ if(!value){el('answer').value='';el('answer').reportValidity();return;}
+ const ok=value===expected.toLowerCase() || (expected==='蛋氨酸' && value==='甲硫氨酸');
+ if(ok) correct++; else mistakes.push(deck[index]);
+ el('feedback').className=ok?'':'wrong';
+ el('feedback').textContent=ok?'答对了！':'正确答案是「'+expected+'」。';
+ graded=true; el('answer').readOnly=true;
+ el('submit').textContent=index===deck.length-1?'看成绩':'下一题';
+ updateStats(index+1); el('submit').focus();
+};
+modes.forEach((name,i)=>{
+ const button=document.createElement('button'); button.textContent=name;
+ button.onclick=()=>{if(mode!==i && (!index && !graded || el('quiz').hidden || confirm('切换模式会重新开始本轮，继续吗？')))start(i);};
+ document.querySelector('nav').append(button);
+});
+el('again').onclick=()=>start(mode);
+el('retry').onclick=()=>start(mode,mistakes);
+start(0);
+</script></html>
